@@ -1,0 +1,44 @@
+
+name: Build Traveller Fleet Command
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read module version
+        id: version
+        run: |
+          VERSION=$(jq -r '.version' module.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Validate module files
+        run: |
+          jq -e '.id == "traveller-fleet-command"' module.json
+          test -f scripts/main.js
+          node --input-type=module --check < scripts/main.js
+
+      - name: Build installation ZIP
+        run: |
+          zip -r traveller-fleet-command.zip module.json scripts
+          unzip -l traveller-fleet-command.zip
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v${VERSION}" \
+            module.json \
+            traveller-fleet-command.zip \
+            --title "Traveller Fleet Command v${VERSION}" \
+            --notes "Traveller Fleet Command module release."
